@@ -1,0 +1,35 @@
+# Build output
+*.o
+*.obj
+*.log
+*.tmp
+*.bak
+*~
+
+# Local dumps / firmware / backups — never publish
+dump/
+fw/
+sessions/
+backup*/
+*.bin.bak
+*.read1.bin
+nflasha*
+
+# Toolchains
+zig/
+py313/
+.venv/
+__pycache__/
+*.pyc
+
+# Editors
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Secrets
+*.pem
+*.key
+token*
+.env

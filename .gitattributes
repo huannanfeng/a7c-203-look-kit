@@ -1,0 +1,14 @@
+* text=auto
+
+# Shell scripts run on the camera's /bin/sh — must keep LF
+*.sh text eol=lf
+*.py text eol=lf
+*.md text eol=lf
+*.txt text eol=lf
+
+# Binaries
+*.so binary
+*.ko binary
+*.elf binary
+*.bin binary
+*.exe binary
