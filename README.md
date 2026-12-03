@@ -5,6 +5,10 @@
 实测状态：18 档 LOOK 机内翻页切换、强度 10%–100% 调节、开关机自动恢复，均已通过
 性质：**纯内存注入 + 内核模块**，不写 flash，拔电池即回原厂
 
+![α7C 机内 LOOK 浮层实拍](docs/overlay.jpg)
+
+*实机拍摄：左侧 18 档列表、右上「离开」、底部强度条（100%），背后是实时取景。*
+
 > **风险提示**：本项目修改相机运行时内存并加载第三方内核模块，属于非官方行为，可能失去保修、触发异常甚至使设备无法启动。所有操作由使用者自行判断和承担。请先完成整盘备份。
 >
 > **致谢**：浮层交互与 18 档设计来自 [harrisonzhenghanyu-web/a7c-look-picker](https://github.com/harrisonzhenghanyu-web/a7c-look-picker)；相机 shell 通道来自 [dino2048/zv-e10-toolkit](https://github.com/dino2048/zv-e10-toolkit)；2.03 适配、自包含库与强度滑条为本项目新增。
