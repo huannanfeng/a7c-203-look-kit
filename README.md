@@ -54,6 +54,8 @@
 | 彻底恢复原厂 | `: > /etc/ld.so.preload; rm -f /tmp/autoexec.sh` | 重启 |
 | 熔断锁死后解锁 | `rm -f /setting/zvc/ko_blocked.flag` | 重启 |
 
+> 注：`ui_self20.ui23.bak` 是作者机上的上一版备份，新装机不会自带；没有这个文件就直接用下一行「原厂 UI」那条。
+
 以上命令**全部只动可删文件，不碰固件分区**，每一步都能单独回退。
 
 ---
