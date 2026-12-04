@@ -17,7 +17,7 @@ D. 部署浮层：上传 ui_self24.so 为 /setting/zvc/ui_self20.so；复制到 
 E. 让用户执行：半按快门 → 轻触屏幕 → 长按 MENU 2 秒；读 /tmp/u.log 与 /setting/zvc/att.log 判断 attach 进度。
 F. 验证换档与强度：用户点不同档位、拖强度条，确认画面变化；读 a7c_look_dbg_v1[4] 应为 0。
 G. 开机自启：把 autoexec_deploy_a7c.sh 放到 /tmp/autoexec.sh；确认 /etc/ld.so.preload 指向 /tmp/a7c-autoexec.so；重启后读 /setting/zvc/deploy-history.log，应出现 ko_ok / ui_ok / deploy_done，且没有任何 *.flag 残留。
-H. 交付：输出所有文件 sha256、地址表、日志片段、关闭自启的方法。
+H. 交付：输出所有文件 sha256、地址表、日志片段、关闭自启的方法，以及第 1–4 层回滚命令（README 第十节）。
 
 验收标准：
 - 冷启动后不接电脑，半按快门+轻触+长按 MENU 能呼出浮层
