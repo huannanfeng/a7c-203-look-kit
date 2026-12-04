@@ -1,5 +1,5 @@
 任务：在索尼 α7C 一代、固件 2.03（版本串必须为 39119_08.2026013101）上，部署机内 LOOK 浮层与强度滑条。
-已有材料：本 kit（ui_self9.so / payload_ui7.bin / hook4.bin / zvc_fl4_203.ko / zvc_all_sel1.elf / lookctl / look.conf / autoexec_deploy_a7c.sh）。
+已有材料：本 kit（ui_self24.so / payload_ui14.bin / hook4.bin / zvc_fl4_203.ko / zvc_all_sel1.elf / lookctl / look.conf / autoexec_deploy_a7c.sh）。
 
 硬性约束：
 1. 任何写操作前，先确认已完成整盘备份并校验 SHA256；没有备份不得继续。
@@ -13,10 +13,10 @@
 A. 建立 root shell（zv-e10-toolkit / Jiritsu），确认 uid=0、im.elf PID=162。
 B. 采集：cat /proc/uptime；grep libObj /proc/162/maps；回读钩子 4 字节。
 C. 加载模块：用 a=ins;b=mod;$a$b 拆分命令加载 zvc_fl4_203.ko；运行 zvc_all_sel1.elf、lookctl；lsmod 确认。
-D. 部署浮层：上传 ui_self9.so 为 /setting/zvc/ui2_self.so；复制到 /tmp_bt/a7c-look-ui5.so；写 payload 到 cave 123005396；写 hook 到 seek 27743559；逐项回读。
+D. 部署浮层：上传 ui_self24.so 为 /setting/zvc/ui_self20.so；复制到 /tmp_bt/a7c-look-ui12.so；写 payload 到 cave 123005396；写 hook 到 seek 27743559；逐项回读。
 E. 让用户执行：半按快门 → 轻触屏幕 → 长按 MENU 2 秒；读 /tmp/u.log 与 /setting/zvc/att.log 判断 attach 进度。
 F. 验证换档与强度：用户点不同档位、拖强度条，确认画面变化；读 a7c_look_dbg_v1[4] 应为 0。
-G. 开机自启：把 autoexec_deploy_a7c.sh 放到 /tmp/autoexec.sh；确认 /etc/ld.so.preload 指向 /tmp/a7c-autoexec.so；重启后读 /tmp/a7c-boot-deploy.log，应出现 deploy_start≈21s、deploy_done≈23s。
+G. 开机自启：把 autoexec_deploy_a7c.sh 放到 /tmp/autoexec.sh；确认 /etc/ld.so.preload 指向 /tmp/a7c-autoexec.so；重启后读 /setting/zvc/deploy-history.log，应出现 ko_ok / ui_ok / deploy_done，且没有任何 *.flag 残留。
 H. 交付：输出所有文件 sha256、地址表、日志片段、关闭自启的方法。
 
 验收标准：
