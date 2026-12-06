@@ -2,7 +2,7 @@
 
 适用机型：索尼 ILCE-7C（α7C 一代）
 适用固件：**2.03**，版本串 `39119_08.2026013101`
-实测状态：**16 档 LOOK** 机内翻页切换、强度 10%–100% 调节、开关机自动恢复，均已通过
+实测状态：**18 档 LOOK** 机内翻页切换、强度 10%–100% 调节已验证；闪存版（缩写档名）待下一次开机复验
 性质：**内存注入 + 内核模块 + 开机自动部署**；落到闪存的只有 `/setting/zvc/` 下的工具库和 `/etc`、`/tmp` 里几个可删的小文件，随时能恢复原厂
 
 ![α7C 机内 LOOK 浮层实拍](docs/overlay.jpg)
@@ -13,17 +13,23 @@
 >
 > **致谢**：浮层交互与档位设计来自 [harrisonzhenghanyu-web/a7c-look-picker](https://github.com/harrisonzhenghanyu-web/a7c-look-picker)；相机 shell 通道来自 [dino2048/zv-e10-toolkit](https://github.com/dino2048/zv-e10-toolkit)；2.03 适配、自包含库、强度滑条、熔断机制为本项目新增。
 >
-> **许可**：原创部分 MIT（见 LICENSE）。`zvc_fl4_203.ko`、`zvc_all_sel1.elf` 为索尼固件衍生物，版权归索尼，仅为可复现而附带。
+> **许可**：原创部分 MIT（见 LICENSE）。`zvc_fl4_203.ko`、`zvc_all_sel1.elf` 为索尼固件衍生物，版权归索尼，仅为可复现而附带。18 档滤镜数据来自上游 `a7c-look-picker`，按 PolyForm Noncommercial 1.0.0 分发（仅限非商业用途），署名与条款见 `NOTICE` 与 `LICENSES/`。
 
 ---
 
-## 本次更新（v11i）
+## 本次更新（v3.6 滤镜包 / v11j 脚本）
 
-三条：
+五条：
 
-1. **变砖隐患修复** —— 给整条开机部署链加了「熔断 + 完整性校验」：模块加载或内存补丁一旦把机器搞挂，下次开机会自动跳过那一步，保证相机一定能起来。详见第五节。
-2. **滤镜档位重排** —— 原先两档在本机取不到参数的档位换成 **徕卡** 与 **哈苏**；页面内另含 富士 CC / 富士 NC / GR 正片 / GR 负片 等自建档，共 16 档，分两页。
-3. **浮层改版** —— 底板改为半透明，取景画面可以透出来；布局重排：标题去掉页数计数、面板与名称标签收窄、档位名右端与标题右端齐平、「离开」键回到原厂 100×54 尺寸并让开档位名，不再互相压字。
+1. **滤镜数据升到作者 v3.6 的 18 档** —— `zvc_all_sel1.elf` 换成 18 槽包：FL 胶片 / FL2 / FL3 / IN 即刻 / PT / PV / 富士 CC / 富士 NC / 富士 RA / 富士 NN / 富士 ACROS / GR+ / GR- / 徕卡 M9 / 人像 400 / 金 200 / 柯达 2383 / 电影 800T。18 个槽逐槽转换并核对，包头的 0x1000 字节与原 16 档包逐字节相同。
+2. **浮层档名与 18 档对齐** —— `ui_self24.so` 里 18 个名字指针与字符串全部重写；同时把标题「创意 LOOK」下面那条 54×3 的橙色装饰横条移出屏幕（宽度改 0 仍会留 1 像素的点，最终改纵坐标）。
+3. **长档名用缩写** —— 浮层库给名字预留的空白只有 136 字节，18 个完整名要 138 字节；闪存版把 5 个长名压成 `CC / P400 / G200 / 2383 / 800T`，其余保持全名。完整对照见 [docs/18档对照.md](docs/18档对照.md)。
+4. **启动脚本 v11i → v11j** —— 只加保险，不改部署结果：上传工具把 `zvc_all_sel1.elf` 改成 644 时自动 `chmod 755`（这是 12 月 5 日「颜色全掉」的真因）；`/tmp_bt` 日志与 `look-touch.log` 超限自动清空。
+5. **许可说明补齐** —— 18 档数据来自上游（PolyForm Noncommercial 1.0.0），署名与条款见 `NOTICE` 和 `LICENSES/`。
+
+> **升级注意**：`zvc_all_sel1.elf` 与 `ui_self24.so` 必须成对更新。只换滤镜包，浮层还是 16 档的旧名字，会出现档名与颜色错位；只换浮层库，则会点到空槽。
+>
+> **首次开机复验**：截至 2026-12-06，闪存版（缩写档名 + 去横条）只在运行内存验证过，尚未经历一次真实开机注入；下次开机后先确认档名与横条。
 
 ---
 
@@ -65,8 +71,11 @@
 ```
 bin/      ui_self24.so  payload_ui14.bin  hook4.bin
           zvc_fl4_203.ko  zvc_all_sel1.elf  lookctl  look.conf
-autoexec/ autoexec_deploy_a7c.sh   = v11i 开机自动部署脚本（含三道熔断）
+autoexec/ autoexec_deploy_a7c.sh   = v11j 开机自动部署脚本（含三道熔断）
+data/     looks-v3-cn.bin          上游 18 档源包（转档前，便于校验）
+docs/     说明、实拍图与 18 档对照表
 tools/    build_autoexec_a7c.py    从本机库生成 a7c-autoexec.so
+NOTICE / LICENSES/                 第三方数据署名与许可全文
 提示词-AI复现.txt                  交给 AI Agent 的复现指令
 SHA256SUMS.txt                     全部文件校验值
 ```
@@ -77,12 +86,12 @@ SHA256SUMS.txt                     全部文件校验值
 
 ```
 zvc_fl4_203.ko        内核模块，接管图像处理的 LOOK 混合（2.00 模块按 2.03 符号表修正）
-zvc_all_sel1.elf      把 16 套 LOOK 参数写进模块
+zvc_all_sel1.elf      把 18 套 LOOK 参数写进模块
 lookctl               应用默认档位（look.conf：slot=1 strength=10）
 ui_self24.so          自绘浮层库：档位列表 + 强度条，通过 write(0x7E5D) 调模块
 payload_ui14.bin      注入到 im.elf 内存的小载荷：解析 libdl 基址 → dlopen 浮层库 → attach
 hook4.bin             4 字节钩子 79 f3 5a da，改 WidgetSystem::postMouseRelease 的 bl
-autoexec_deploy_a7c.sh v11i 开机脚本：自动完成上面全部部署 + 三道熔断
+autoexec_deploy_a7c.sh v11j 开机脚本：自动完成上面全部部署 + 三道熔断
 ```
 
 运行时链路：
@@ -153,7 +162,7 @@ busybox dd if=/proc/162/mem bs=4 skip=27743559 count=1 2>/dev/null | busybox xxd
 
 ---
 
-## 五、开机自启与三道熔断（v11i，重点）
+## 五、开机自启与三道熔断（v11j，重点）
 
 ### 5.1 自启链路
 
@@ -174,8 +183,10 @@ busybox dd if=/proc/162/mem bs=4 skip=27743559 count=1 2>/dev/null | busybox xxd
 | **UI 熔断** | 打完内存补丁 3 秒内 `im.elf` 不是同一个 PID，或 hook 字没写对 | 保留 `ui_try.flag`，下次开机跳过补丁、用原厂库（菜单消失但相机正常） | 同上，删 `ui_blocked.flag` |
 | **完整性校验** | `ko` ≠ 14252 B / `ui_self20.so` ≠ 12880 B / `payload` ≠ 688 B / `hook4` ≠ 4 B | 对应的那一步直接不做，绝不带着半截文件去 `insmod` 或写内存 | 重新上传正确文件 |
 
-另外两项常规体检：
+另外几项常规体检（前两项 v11j 起）：
 
+- `zvc_all_sel1.elf` 必须是 40960 B 且可执行；被上传工具改成 644 时当场 `chmod 755` 并记 `exec_fix`（这是 12 月 5 日「颜色全掉」的真因）
+- `/tmp_bt/a7c-boot-deploy.log` 超过 64 KB、`/setting/zvc/look-touch.log` 超过 256 KB 自动清空
 - `deploy-history.log` 超过 64 KB 自动清空，防止长期增长占满 `/setting`
 - 每次开机检查 `/etc/ld.so.preload` 是否还是 21 字节，不对就记一条日志，并把原件备份到 `/setting/zvc/ld.so.preload.bak`
 

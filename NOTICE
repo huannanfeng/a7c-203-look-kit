@@ -1,0 +1,30 @@
+a7c-203-look-kit — 第三方数据与许可说明
+==========================================
+
+1. 18 档滤镜数据
+   来源：harrisonzhenghanyu-web/a7c-look-picker
+         https://github.com/harrisonzhenghanyu-web/a7c-look-picker
+   版本：作者 v3.6（2026-12-06）；18 档位定义见该仓
+         packages/upstream/default-18-film.bin（main @ 910c7fc）
+   本仓文件：
+     data/looks-v3-cn.bin        作者 v3 中文名包（转档前，便于校验）
+     bin/zvc_all_sel1.elf        转成 α7C FW 2.03 槽位格式的派生件
+   许可：PolyForm Noncommercial License 1.0.0
+         全文见 LICENSES/PolyForm-Noncommercial-1.0.0.txt
+         仅限非商业用途；再分发时必须随附本声明和许可全文。
+   Required Notice: Copyright 2026 a7c-look-v3 contributors
+
+2. 滤镜数据的上游来源（摘自作者 NOTICE）
+   - 柯达 13 款与 CineStill 800T 改编自 GlassMeter by Glass Works
+     (https://glass-works.ai/)，CC BY 4.0，署名：
+     "Film looks by Glass Works, used under CC BY 4.0"
+   - 理光 GR III 6 款与徕卡 M8 / D-Lux 7 以 Adobe Camera Matching 配置文件为拟合参考。
+   - 徕卡 M9 Standard / M9 Embedded / M10-R Standard 的拟合参考来自 Erlla 的
+     Sony A7 IV 滤镜库（https://github.com/Erlla/sony-a7m4-custom-firmware）。
+   - Kodak 2383 以 Luttie Kodak 2383 Print 为拟合参考
+     (https://luttie.app/luts/kodak-2383)。
+
+3. 其他文件
+   - 本仓原创代码与文档：MIT（见 LICENSE）。
+   - zvc_fl4_203.ko、zvc_all_sel1.elf：索尼固件衍生物，版权归索尼，
+     仅为可复现而附带；使用风险自负。

@@ -12,10 +12,22 @@
 #                  绝不带着半截文件去 insmod 或 dd。
 #   4) 日志封顶   : deploy-history.log 超 64KB 自动清空，防止长期增长。
 #   5) preload体检: /etc/ld.so.preload 不是预期 21 字节时记一条，并把原件备份到 /setting。
+#
+# v11j (2026-12-05) 修 3 处，部署结果与 v11i 完全一致，仅在出错时才走新分支：
+#   6) 执行位自愈 : zvc_all_sel1.elf 必须是 40960 字节且可执行。若被上传工具改回 644
+#                  (2026-12-05 颜色全掉的真因)，当场 chmod 755 再执行，并记一条 exec_fix。
+#                  尺寸不对则整条滤镜链跳过，绝不执行半截文件。
+#   7) 日志封顶   : /tmp_bt 下的 LOG 同样按 64KB 封顶(该分区很小，长期挂机会写满)。
+#   8) 触摸日志封顶: /setting/zvc/look-touch.log 超 256KB 先清空再取基线，
+#                  否则 im.elf 每次触摸都追加，长期会吃满 20MB 的 /setting。
 BB=/bin/busybox
 LOG=/tmp_bt/a7c-boot-deploy.log
 H=/setting/zvc/deploy-history.log
 G=/setting/zvc
+
+# 7) LOG 封顶 (v11j)
+LSZ=$($BB wc -c < $LOG 2>/dev/null)
+[ -n "$LSZ" ] && [ "$LSZ" -gt 65536 ] && : > $LOG
 
 # 4) 日志封顶
 SZ=$($BB wc -c < $H 2>/dev/null)
@@ -113,9 +125,21 @@ else
   if $BB grep -q zvc_fl4 /proc/modules 2>/dev/null; then
     $BB rm -f $G/ko_try.flag $G/ko_fail.n 2>/dev/null
     echo "ko_ok u=$U" >> $H 2>/dev/null
-    if [ -s $G/zvc_all_sel1.elf ] && [ -s $G/lookctl ]; then
-      $G/zvc_all_sel1.elf >> $LOG 2>&1
-      $G/lookctl >> $LOG 2>&1
+    ESZ=$($BB wc -c < $G/zvc_all_sel1.elf 2>/dev/null)
+    if [ "$ESZ" != "40960" ]; then
+      echo "skip_elf_size=$ESZ u=$U" >> $H 2>/dev/null
+    else
+      if [ ! -x $G/zvc_all_sel1.elf ]; then
+        $BB chmod 755 $G/zvc_all_sel1.elf 2>/dev/null
+        echo "exec_fix elf u=$U" >> $H 2>/dev/null
+      fi
+      [ -x $G/lookctl ] || $BB chmod 755 $G/lookctl 2>/dev/null
+      if [ -x $G/zvc_all_sel1.elf ]; then
+        $G/zvc_all_sel1.elf >> $LOG 2>&1
+        $G/lookctl >> $LOG 2>&1
+      else
+        echo "skip_elf_noexec u=$U" >> $H 2>/dev/null
+      fi
     fi
     echo "ko_chain_done $U" >> $LOG
   else
@@ -173,6 +197,10 @@ fi
 echo ok > /tmp_bt/.a7c_dep/ok
 echo "deploy_done u=$U" >> $H 2>/dev/null
 echo "deploy_done $U" >> $LOG
+
+# 8) 触摸日志封顶 (v11j)
+TSZ=$($BB wc -c < /setting/zvc/look-touch.log 2>/dev/null)
+[ -n "$TSZ" ] && [ "$TSZ" -gt 262144 ] && : > /setting/zvc/look-touch.log
 
 T0=$($BB wc -c < /setting/zvc/look-touch.log 2>/dev/null)
 echo "touch0 $T0" >> $LOG
