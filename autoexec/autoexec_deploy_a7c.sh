@@ -1,31 +1,24 @@
 #!/bin/sh
-# v11i (2026-12-05)  = v11h 的部署结果完全不变，只加"减风险/可自救"的保险。
-#   判据部分(时间差/同PID/maps/hook字/单次锁)与 v11h 逐字一致，未改。
-#
-#   1) ko 熔断   : insmod 之前写 ko_try.flag，模块确认加载后立即删除。
-#                  下次开机若 flag 还在 -> 说明上次死在 insmod -> 本次跳过整条滤镜链
-#                  (等同实机验证过的 B 组状态: 菜单正常、只是不变色)，并累计失败次数，
-#                  连续 3 次才写 ko_blocked.flag 永久停用。删掉该文件即恢复尝试。
-#   2) UI 熔断   : 打内存补丁之前写 ui_try.flag，补丁后 im.elf 仍活着才删除。
-#                  im.elf 被补丁打崩 -> 下次开机跳过补丁(用原厂库)，同样连续 3 次才永久停用。
-#   3) 完整性校验 : ko / UI库 / payload / hook4 按已知字节数比对，被截断就退回原厂库或跳过，
-#                  绝不带着半截文件去 insmod 或 dd。
-#   4) 日志封顶   : deploy-history.log 超 64KB 自动清空，防止长期增长。
-#   5) preload体检: /etc/ld.so.preload 不是预期 21 字节时记一条，并把原件备份到 /setting。
-#
-# v11j (2026-12-05) 修 3 处，部署结果与 v11i 完全一致，仅在出错时才走新分支：
-#   6) 执行位自愈 : zvc_all_sel1.elf 必须是 40960 字节且可执行。若被上传工具改回 644
-#                  (2026-12-05 颜色全掉的真因)，当场 chmod 755 再执行，并记一条 exec_fix。
-#                  尺寸不对则整条滤镜链跳过，绝不执行半截文件。
-#   7) 日志封顶   : /tmp_bt 下的 LOG 同样按 64KB 封顶(该分区很小，长期挂机会写满)。
-#   8) 触摸日志封顶: /setting/zvc/look-touch.log 超 256KB 先清空再取基线，
-#                  否则 im.elf 每次触摸都追加，长期会吃满 20MB 的 /setting。
+# v11k (2026-12-12) 基于 v11j，部署结果不变，只修三处"看得见的风险"：
+#   9) 钩子前置校验 : 打补丁前先读 0x69D551C 处的 4 字节。只接受两种值：
+#                     fff742ff（2.03 原厂指令）或 79f35ada（本方案已注入）。
+#                     其它值一律视为"固件变了/地址错了"，整个 UI 段跳过并记 hook_unknown，
+#                     绝不在未知指令上覆盖字节。
+#  10) 触摸后才算验收: 打完补丁不再立刻删除 ui_try.flag，而是记一个 sw.log 基线，
+#                     等第一次触摸（sw.log 增长）后再等 8 秒确认 im.elf 还活着，
+#                     才写 ui_touch_ok 并清标志。
+#                     下次开机若 ui_try.flag 还在且没有 ui_touch_ok：
+#                       sw.log 比基线大 -> 说明上次死在触摸上，累计 ui_fail.n（3 次永久停用）
+#                       sw.log 没变化   -> 说明上次根本没摸屏幕，不算失败，直接清标志
+#  11) preload 体检放宽：同时接受 autoexec 路线 21 字节（/tmp/a7c-autoexec.so）
+#                     与 S1 路线 30 字节（/setting/zvc/a7c_s1_launch.so），
+#                     另加 sw.log 64KB 封顶。
 BB=/bin/busybox
 LOG=/tmp_bt/a7c-boot-deploy.log
 H=/setting/zvc/deploy-history.log
 G=/setting/zvc
 
-# 7) LOG 封顶 (v11j)
+# 7) LOG 封顶
 LSZ=$($BB wc -c < $LOG 2>/dev/null)
 [ -n "$LSZ" ] && [ "$LSZ" -gt 65536 ] && : > $LOG
 
@@ -37,9 +30,14 @@ U=$($BB cat /proc/uptime)
 U=${U%%.*}
 echo "enter u=$U" >> $H 2>/dev/null
 
-# 5) preload 体检(只读，不改内容)
+# 5) preload 体检(只读，不改内容)；11) 两条自启路线都认：
+#    autoexec 路线 /tmp/a7c-autoexec.so        = 21 字节
+#    S1 路线     /setting/zvc/a7c_s1_launch.so = 30 字节
 PS=$($BB wc -c < /etc/ld.so.preload 2>/dev/null)
-[ "$PS" != "21" ] && echo "warn_preload_sz=$PS u=$U" >> $H 2>/dev/null
+case "$PS" in
+  21|30) ;;
+  *) echo "warn_preload_sz=$PS u=$U" >> $H 2>/dev/null ;;
+esac
 [ -f $G/ld.so.preload.bak ] || $BB cp -f /etc/ld.so.preload $G/ld.so.preload.bak 2>/dev/null
 
 # im.elf 还没起来就等，最多 25 秒
@@ -83,6 +81,13 @@ if [ "$W" = "79f35ada" ]; then
   echo "exit_injected u=$U pid=$PID" >> $H 2>/dev/null
   exit 0
 fi
+
+# 9) 钩子前置校验：只认原厂指令，其余一律不碰
+HBAD=0
+case "$W" in
+  fff742ff) ;;
+  *) HBAD=1; echo "hook_unknown=$W u=$U pid=$PID" >> $H 2>/dev/null ;;
+esac
 
 $BB mkdir -p /tmp_bt 2>/dev/null
 if ! $BB mkdir /tmp_bt/.a7c_dep 2>/dev/null; then
@@ -152,16 +157,28 @@ $BB grep zvc_fl4 /proc/modules >> $LOG 2>&1
 # ---------------- 2) UI 段 ----------------
 UISKIP=0
 if [ -f $G/ui_try.flag ]; then
-  N=$($BB cat $G/ui_fail.n 2>/dev/null); [ -z "$N" ] && N=0
-  N=$((N+1)); echo "$N" > $G/ui_fail.n 2>/dev/null
-  $BB rm -f $G/ui_try.flag 2>/dev/null
-  if [ "$N" -ge 3 ]; then
-    echo "$U" > $G/ui_blocked.flag 2>/dev/null
-    echo "ui_blocked u=$U n=$N" >> $H 2>/dev/null
+  if [ -f $G/ui_touch_ok ]; then
+    # 上次会话触摸后活满 8 秒，属于正常结束，不算失败
+    $BB rm -f $G/ui_try.flag $G/ui_touch_ok $G/ui_base 2>/dev/null
+    echo "ui_prev_ok u=$U" >> $H 2>/dev/null
   else
-    echo "ui_retry_skip u=$U n=$N" >> $H 2>/dev/null
+    B0=$($BB cat $G/ui_base 2>/dev/null); [ -z "$B0" ] && B0=0
+    S0=$($BB wc -c < /setting/zvc/sw.log 2>/dev/null); [ -z "$S0" ] && S0=0
+    if [ "$S0" -gt "$B0" ]; then
+      N=$($BB cat $G/ui_fail.n 2>/dev/null); [ -z "$N" ] && N=0
+      N=$((N+1)); echo "$N" > $G/ui_fail.n 2>/dev/null
+      if [ "$N" -ge 3 ]; then
+        echo "$U" > $G/ui_blocked.flag 2>/dev/null
+        echo "ui_blocked u=$U n=$N" >> $H 2>/dev/null
+      else
+        echo "ui_died_on_touch u=$U n=$N base=$B0 now=$S0" >> $H 2>/dev/null
+      fi
+      UISKIP=1
+    else
+      echo "ui_prev_untouched u=$U base=$B0 now=$S0" >> $H 2>/dev/null
+    fi
+    $BB rm -f $G/ui_try.flag 2>/dev/null
   fi
-  UISKIP=1
 fi
 [ -f $G/ui_blocked.flag ] && UISKIP=1
 
@@ -173,10 +190,17 @@ if [ "$UISZ" = "12880" ]; then UI=$G/ui_self20.so; else UI=$G/ui_self16.so; fi
 
 if [ "$UISKIP" = "1" ]; then
   echo "skip_ui_blocked u=$U" >> $H 2>/dev/null
+elif [ "$HBAD" = "1" ]; then
+  echo "skip_ui_hook_unknown u=$U" >> $H 2>/dev/null
 elif [ "$PSZ" != "688" ] || [ "$HSZ" != "4" ]; then
   echo "skip_ui_badfile p=$PSZ h=$HSZ u=$U" >> $H 2>/dev/null
 else
   echo "$U" > $G/ui_try.flag 2>/dev/null
+  # 11) sw.log 封顶
+  TSZ=$($BB wc -c < /setting/zvc/sw.log 2>/dev/null); [ -z "$TSZ" ] && TSZ=0
+  if [ "$TSZ" -gt 65536 ]; then : > /setting/zvc/sw.log; TSZ=0; fi
+  echo "$TSZ" > $G/ui_base 2>/dev/null
+  $BB rm -f $G/ui_touch_ok 2>/dev/null
   $BB cp -f $UI /tmp_bt/a7c-look-ui12.so
   echo "ui $UI" >> $LOG
   $BB dd if=$G/payload_ui14.bin of=/proc/$PID/mem bs=1 seek=123005396 >> $LOG 2>&1
@@ -186,8 +210,29 @@ else
   $BB sleep 3
   P2=$($BB pidof im.elf 2>/dev/null)
   if [ "$P2" = "$PID" ] && [ "$V" = "79f35ada" ]; then
-    $BB rm -f $G/ui_try.flag $G/ui_fail.n 2>/dev/null
+    $BB rm -f $G/ui_fail.n 2>/dev/null
     echo "ui_ok u=$U" >> $H 2>/dev/null
+    # 10) 触摸后再验收：等 sw.log 首次增长，再等 8 秒看 im.elf 是否还活着
+    (
+      B0=$TSZ
+      n=0
+      while [ $n -lt 1200 ]; do
+        S=$($BB wc -c < /setting/zvc/sw.log 2>/dev/null); [ -z "$S" ] && S=0
+        if [ "$S" -gt "$B0" ]; then
+          $BB sleep 8
+          if [ -n "$($BB pidof im.elf 2>/dev/null)" ]; then
+            echo "ui_touch_ok u=$U" >> $H 2>/dev/null
+            echo ok > $G/ui_touch_ok 2>/dev/null
+            $BB rm -f $G/ui_try.flag 2>/dev/null
+          else
+            echo "ui_died_on_touch_live u=$U" >> $H 2>/dev/null
+          fi
+          break
+        fi
+        $BB sleep 1
+        n=$((n+1))
+      done
+    ) &
   else
     echo "ui_lost_after_patch p2=$P2 v=$V u=$U" >> $H 2>/dev/null
     echo "ui_lost p2=$P2" >> $LOG
@@ -197,10 +242,6 @@ fi
 echo ok > /tmp_bt/.a7c_dep/ok
 echo "deploy_done u=$U" >> $H 2>/dev/null
 echo "deploy_done $U" >> $LOG
-
-# 8) 触摸日志封顶 (v11j)
-TSZ=$($BB wc -c < /setting/zvc/look-touch.log 2>/dev/null)
-[ -n "$TSZ" ] && [ "$TSZ" -gt 262144 ] && : > /setting/zvc/look-touch.log
 
 T0=$($BB wc -c < /setting/zvc/look-touch.log 2>/dev/null)
 echo "touch0 $T0" >> $LOG
@@ -218,4 +259,3 @@ reassert() {
 }
 
 ( $BB sleep 10; reassert 10; $BB sleep 12; reassert 22 ) >/dev/null 2>&1 &
-

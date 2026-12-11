@@ -17,17 +17,22 @@
 
 ---
 
-## 本次更新（v3.6 滤镜包 / v11j 脚本）
+## 本次更新（v11k 脚本 / 左边缘侧滑呼出 / 时钟修正）
 
 五条：
 
-1. **滤镜数据升到作者 v3.6 的 18 档** —— `zvc_all_sel1.elf` 换成 18 槽包：FL 胶片 / FL2 / FL3 / IN 即刻 / PT / PV / 富士 CC / 富士 NC / 富士 RA / 富士 NN / 富士 ACROS / GR+ / GR- / 徕卡 M9 / 人像 400 / 金 200 / 柯达 2383 / 电影 800T。18 个槽逐槽转换并核对，包头的 0x1000 字节与原 16 档包逐字节相同。
-2. **浮层档名与 18 档对齐** —— `ui_self24.so` 里 18 个名字指针与字符串全部重写；同时把标题「创意 LOOK」下面那条 54×3 的橙色装饰横条移出屏幕（宽度改 0 仍会留 1 像素的点，最终改纵坐标）。
-3. **长档名用缩写** —— 浮层库给名字预留的空白只有 136 字节，18 个完整名要 138 字节；闪存版把 5 个长名压成 `CC / P400 / G200 / 2383 / 800T`，其余保持全名。完整对照见 [docs/18档对照.md](docs/18档对照.md)。
-4. **启动脚本 v11i → v11j** —— 只加保险，不改部署结果：上传工具把 `zvc_all_sel1.elf` 改成 644 时自动 `chmod 755`（这是 12 月 5 日「颜色全掉」的真因）；`/tmp_bt` 日志与 `look-touch.log` 超限自动清空。
-5. **许可说明补齐** —— 18 档数据来自上游（PolyForm Noncommercial 1.0.0），署名与条款见 `NOTICE` 和 `LICENSES/`。
+1. **左边缘右滑也能呼出浮层** —— 机背屏最左 120 px 起手、横向走够 90 px、纵向漂移不超过 60 px、600 ms 内完成即呼出；与「长按 MENU 两秒」并存，两者走同一条打开路径。起手区最早定 40 px，实测手指落点普遍落在 x=47~67（60 Hz 轮询抓不到第一像素），永远判不进去，故放宽到 120。
+2. **浮层时钟修正（这次最关键的 bug）** —— `now_ms()` 按 64 位 `timespec` 去收内核返回的 32 位结构，毫秒被截成整秒：tick 节流退化成 1 fps，长按判定的 250 ms 采样间隔永远超时，于是「attach 全过、控件都建好、就是呼不出来」。改用 8 字节 `{int sec; int nsec;}` 布局后，长按与侧滑才同时恢复。
+3. **去掉了标题左侧那条橙色短线** —— 就是「创意 LOOK」左上角那条 54×3 的装饰条，现在停在屏幕外不参与绘制；标题、档位、强度条、离开键都没动。
+4. **启动脚本 v11j → v11k** —— 三处加固，部署结果不变：
+   - **钩子前置校验**：打补丁前先读 `0x69D551C` 那 4 字节，只认 `fff742ff`（2.03 原厂指令）或 `79f35ada`（本方案已注入）；其它值一律判为「固件变了/地址错了」，整个 UI 段跳过并记 `hook_unknown`，绝不在未知指令上覆盖字节。这条正是防「升级固件后写错地址」的。
+   - **触摸后才算验收**：打完补丁不再立刻删 `ui_try.flag`，而是记下 `sw.log` 基线，等第一次触摸（文件增长）后再等 8 秒确认 `im.elf` 还活着，才写 `ui_touch_ok`。下次开机若标志还在且没有 `ui_touch_ok`：日志比基线大 = 上次死在触摸上，计一次失败（3 次永久停用）；日志没变化 = 上次根本没摸屏幕，不计失败。原来看门狗只覆盖「开机 3 秒内」，而浮层真正加载发生在第一次触摸，所以「触屏即崩」以前永远记不到账。
+   - **preload 体检放宽 + `sw.log` 封顶**：同时接受 autoexec 路线 21 字节与 S1 路线 30 字节的 preload 行，`sw.log` 超 64 KB 自动清空。
+5. **`ld.so.preload.bak` 语义修正** —— 备份改成 0 字节空文件，代表「没注入的原厂状态」。以前的 `.bak` 里存的是注入行本身，误当恢复文件拷回去等于白恢复。
 
-> **升级注意**：`zvc_all_sel1.elf` 与 `ui_self24.so` 必须成对更新。只换滤镜包，浮层还是 16 档的旧名字，会出现档名与颜色错位；只换浮层库，则会点到空槽。
+> **升级注意**：`ui_self24.so` 与 `autoexec_deploy_a7c.sh` 都要换。只换库不换脚本，`ui_try` 验收还是老逻辑；只换脚本不换库，则没有 `sw.log` 增长，验收会一直判「没摸过屏幕」（不会报错，但也拿不到触摸后的结论）。
+
+> 上一版内容（v3.6 滤镜包 / v11j 脚本 / 档名缩写）见 git 历史。
 
 ---
 
@@ -69,7 +74,7 @@
 ```
 bin/      ui_self24.so  payload_ui14.bin  hook4.bin
           zvc_fl4_203.ko  zvc_all_sel1.elf  lookctl  look.conf
-autoexec/ autoexec_deploy_a7c.sh   = v11j 开机自动部署脚本（含三道熔断）
+autoexec/ autoexec_deploy_a7c.sh   = v11k 开机自动部署脚本（含四道闸）
 data/     looks-v3-cn.bin          上游 18 档源包（转档前，便于校验）
 docs/     说明、实拍图与 18 档对照表
 tools/    build_autoexec_a7c.py    从本机库生成 a7c-autoexec.so
@@ -89,7 +94,7 @@ lookctl               应用默认档位（look.conf：slot=1 strength=10）
 ui_self24.so          自绘浮层库：档位列表 + 强度条，通过 write(0x7E5D) 调模块
 payload_ui14.bin      注入到 im.elf 内存的小载荷：解析 libdl 基址 → dlopen 浮层库 → attach
 hook4.bin             4 字节钩子 79 f3 5a da，改 WidgetSystem::postMouseRelease 的 bl
-autoexec_deploy_a7c.sh v11j 开机脚本：自动完成上面全部部署 + 三道熔断
+autoexec_deploy_a7c.sh v11k 开机脚本：自动完成上面全部部署 + 四道闸
 ```
 
 运行时链路：
@@ -98,6 +103,8 @@ autoexec_deploy_a7c.sh v11j 开机脚本：自动完成上面全部部署 + 三�
 触摸屏幕 → postMouseRelease（钩子） → 载荷 → dlopen(/tmp_bt/a7c-look-ui12.so)
         → dlsym Sony 符号 → 建图层/控件/ticker → 点档位 → write(0x7E5D) → 模块换 LOOK
 ```
+
+开机阶段只往内存写 688 B 载荷 + 4 B 钩子，**不 dlopen 浮层库、不建任何控件**；浮层库是在第一次触摸（抬手那一刻）才被加载进 `im.elf`。所以「开机完成但你什么都没碰」时，浮层等于不存在——系统最脆弱的开机阶段完全不碰界面代码。
 
 ---
 
@@ -160,33 +167,44 @@ busybox dd if=/proc/162/mem bs=4 skip=27743559 count=1 2>/dev/null | busybox xxd
 
 ---
 
-## 五、开机自启与三道熔断（v11j，重点）
+## 五、开机自启与四道闸（v11k，重点）
 
 ### 5.1 自启链路
 
-相机 `/etc`、`/tmp`、`/setting` 都是独立的可写 vfat 分区，断电不丢；只有 `/tmp_bt` 是内存盘。利用相机自身的 `ld.so.preload`：
+相机 `/etc`、`/tmp`、`/setting` 都是独立的可写 vfat 分区，断电不丢；只有 `/tmp_bt` 是内存盘。利用相机自身的 `ld.so.preload`。同一份部署脚本，两条自启路线都能用：
+
+**autoexec 路线（本包默认）**
 
 - `/etc/ld.so.preload` 写入一行 `/tmp/a7c-autoexec.so`（21 字节）
 - `a7c-autoexec.so` 是把构造函数改成「执行 `/tmp/autoexec.sh`」的相机库副本，启动约 21 秒时运行
 - `/tmp/autoexec.sh` 即 `autoexec_deploy_a7c.sh`：等 `im.elf` 起来，然后完成模块、参数、拷库、载荷、钩子
 - 实测时间线：`deploy_start 21` → `deploy_done 21`
 
-### 5.2 三道熔断
+**S1 路线（作者机上的现役形态）**
+
+- `/etc/ld.so.preload` 一行 `/setting/zvc/a7c_s1_launch.so`（30 字节），开机约 21 秒派生 `/setting/zvc/s1_boot.sh`
+- `s1_boot.sh` 先做条件体检（`off` / `blocked` / `pending`、`im.elf` 是否起来、开机是否满 25 秒），再调用同一份 `a7c_deploy_v11j.sh`
+- 与 autoexec 路线的差别：脚本常驻 `/setting`（`/tmp` 被清也不失效），并多一层 `pending`：上次没走完，这次先不注入
+- 两条路线共用同一份脚本，脚本同时接受 21 / 30 字节的 preload 行
+
+### 5.2 四道闸
 
 脚本在关键动作前后写「尝试标记」，成功后立刻删掉。**如果某个动作把机器搞挂了，标记就会留在盘上**，下次开机看到标记就知道上次死在哪，直接跳过那一步。
 
 | 闸 | 触发条件 | 触发后行为 | 恢复 |
 |---|---|---|---|
 | **ko 熔断** | 上次开机在 `insmod` 期间留下了 `ko_try.flag` | 整条滤镜链跳过（菜单还在，只是选档不变色，等同已验证的安全状态），失败计数 +1 | 失败一次下轮自动重试；连续 3 次才写 `ko_blocked.flag` 永久停用，删掉它即可再试 |
-| **UI 熔断** | 打完内存补丁 3 秒内 `im.elf` 不是同一个 PID，或 hook 字没写对 | 保留 `ui_try.flag`，下次开机跳过补丁、用原厂库（菜单消失但相机正常） | 同上，删 `ui_blocked.flag` |
+| **钩子校验** | 打补丁前读到 `0x69D551C` 的 4 字节，既不是 `fff742ff`（2.03 原厂指令）也不是 `79f35ada`（已注入） | 整个 UI 段跳过，滤镜链照常，记一行 `hook_unknown` | 说明固件版本或地址对不上：先关自启，再核对版本，不要硬来 |
+| **UI 熔断（触摸后验收）** | 上次会话打完补丁后 `ui_try.flag` 还在，且 `sw.log` 比记录的基线 `ui_base` 大 | 本次跳过补丁、用原厂库（菜单消失但相机正常），失败计数 +1；连续 3 次写 `ui_blocked.flag` | 删 `ui_blocked.flag` 再试；若 `sw.log` 没长过，说明只是没摸屏幕，不计失败 |
 | **完整性校验** | `ko` ≠ 14252 B / `ui_self20.so` ≠ 12880 B / `payload` ≠ 688 B / `hook4` ≠ 4 B | 对应的那一步直接不做，绝不带着半截文件去 `insmod` 或写内存 | 重新上传正确文件 |
 
-另外几项常规体检（前两项 v11j 起）：
+另外几项常规体检：
 
 - `zvc_all_sel1.elf` 必须是 40960 B 且可执行；被上传工具改成 644 时当场 `chmod 755` 并记 `exec_fix`（这是 12 月 5 日「颜色全掉」的真因）
-- `/tmp_bt/a7c-boot-deploy.log` 超过 64 KB、`/setting/zvc/look-touch.log` 超过 256 KB 自动清空
+- `/tmp_bt/a7c-boot-deploy.log` 超过 64 KB、`look-touch.log` 超过 256 KB、`sw.log` 超过 64 KB 自动清空
 - `deploy-history.log` 超过 64 KB 自动清空，防止长期增长占满 `/setting`
-- 每次开机检查 `/etc/ld.so.preload` 是否还是 21 字节，不对就记一条日志，并把原件备份到 `/setting/zvc/ld.so.preload.bak`
+- 每次开机检查 `/etc/ld.so.preload` 是 21 还是 30 字节，两者之外才记一条日志；原件只备份一次到 `/setting/zvc/ld.so.preload.bak`（0 字节 = 干净的原厂状态）
+- 触摸验收只有两个新文件：`ui_base`（本次 `sw.log` 基线）和 `ui_touch_ok`（触摸后活满 8 秒才会出现），都极小、都可删
 
 ### 5.3 取证日志
 
@@ -195,9 +213,11 @@ cat /setting/zvc/deploy-history.log      # 跨开关机的时间线，关机不�
 cat /tmp_bt/a7c-boot-deploy.log          # 本次开机的原始输出，重启即清
 ```
 
-每次被拉起都会追一行，带退出原因：`enter` / `deploy_start` / `ko_ok` / `ui_ok` / `deploy_done` / `skip_ko` / `ko_blocked` / `ui_blocked` / `exit_same` / `exit_lock`。
+每次被拉起都会追一行，带退出原因：`enter` / `deploy_start` / `ko_ok` / `ui_ok` / `ui_prev_ok` / `ui_prev_untouched` / `ui_died_on_touch` / `deploy_done` / `skip_ko` / `skip_ui_hook_unknown` / `ko_blocked` / `ui_blocked` / `exit_same` / `exit_lock`。
 
-**判断是否一切正常：一次正常开机应该有 `ko_ok`、`ui_ok`、`deploy_done` 三行，且 `/setting/zvc/` 下没有任何 `*.flag` 或 `*.n` 文件。**
+**判断是否正常**：一次正常开机应该有 `ko_ok`、`ui_ok`、`deploy_done` 三行。
+
+`/setting/zvc/ui_try.flag` 在开机后**会一直留着**，这是设计——它在等「第一次触摸」来验收，不是故障。摸过屏幕且浮层正常，就会多一条 `ui_touch_ok`，标志自动消失。`ui_fail.n` 只有在真的死在触摸之后才会出现。
 
 ### 5.4 生成 a7c-autoexec.so（必须用自己相机里的库）
 
