@@ -24,7 +24,20 @@ a7c-203-look-kit — 第三方数据与许可说明
    - Kodak 2383 以 Luttie Kodak 2383 Print 为拟合参考
      (https://luttie.app/luts/kodak-2383)。
 
-3. 其他文件
+3. 可选滤镜包（luts/）
+   来源：waisiwei17/sony-a7c-open-plugin
+         https://github.com/waisiwei17/sony-a7c-open-plugin
+   版本：v0.3.1 的 α7C 重调数据（取自其 sd_card_files/mods/LookPicker.mod
+         内嵌的 18 档槽位包，偏移 0x656C 起）
+   本仓文件：
+     luts/2-waisiwei17-11档.elf        在其数据上替换默认包的 11 个同名档
+     luts/3-waisiwei17-11档-哈苏.elf   同上，另把槽 13 换成本项目自行拟合的哈苏
+   许可：PolyForm Noncommercial License 1.0.0（上游声明），仅限非商业用途；
+         这两份是本仓的修改版，不是上游发布的原文件。
+   备注：只做了纯数据搬运，未使用上游的任何程序文件（引导壳 / .mod / .ko）。
+         同一路径下 luts/0-原厂18档.elf 为索尼原厂参数包，仅作对照与回退。
+
+4. 其他文件
    - 本仓原创代码与文档：MIT（见 LICENSE）。
    - zvc_fl4_203.ko、zvc_all_sel1.elf：索尼固件衍生物，版权归索尼，
      仅为可复现而附带；使用风险自负。

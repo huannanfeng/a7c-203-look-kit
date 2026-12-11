@@ -11,9 +11,9 @@
 
 > **风险提示**：本项目修改相机运行时内存并加载第三方内核模块，属于非官方行为，可能失去保修、触发异常甚至使设备无法启动。所有操作由使用者自行判断和承担。请先完成整盘备份。
 >
-> **致谢**：浮层交互与档位设计来自 [harrisonzhenghanyu-web/a7c-look-picker](https://github.com/harrisonzhenghanyu-web/a7c-look-picker)；相机 shell 通道来自 [dino2048/zv-e10-toolkit](https://github.com/dino2048/zv-e10-toolkit)；2.03 适配、自包含库、强度滑条、熔断机制为本项目新增。
+> **致谢**：浮层交互与档位设计来自 [harrisonzhenghanyu-web/a7c-look-picker](https://github.com/harrisonzhenghanyu-web/a7c-look-picker)；`luts/` 里两版重调包的数据来自 [waisiwei17/sony-a7c-open-plugin](https://github.com/waisiwei17/sony-a7c-open-plugin)；相机 shell 通道来自 [dino2048/zv-e10-toolkit](https://github.com/dino2048/zv-e10-toolkit)；2.03 适配、自包含库、强度滑条、熔断机制为本项目新增。
 >
-> **许可**：原创部分 MIT（见 LICENSE）。`zvc_fl4_203.ko`、`zvc_all_sel1.elf` 为索尼固件衍生物，版权归索尼，仅为可复现而附带。18 档滤镜数据来自上游 `a7c-look-picker`，按 PolyForm Noncommercial 1.0.0 分发（仅限非商业用途），署名与条款见 `NOTICE` 与 `LICENSES/`。
+> **许可**：原创部分 MIT（见 LICENSE）。`zvc_fl4_203.ko`、`zvc_all_sel1.elf` 为索尼固件衍生物，版权归索尼，仅为可复现而附带。18 档滤镜数据来自上游 `a7c-look-picker`，`luts/` 里 11 档重调数据来自上游 `sony-a7c-open-plugin`，均按 PolyForm Noncommercial 1.0.0 分发（仅限非商业用途），署名与条款见 `NOTICE` 与 `LICENSES/`。
 
 ---
 
@@ -74,6 +74,7 @@
 ```
 bin/      ui_self24.so  payload_ui14.bin  hook4.bin
           zvc_fl4_203.ko  zvc_all_sel1.elf  lookctl  look.conf
+luts/     另外三版滤镜包（原厂 / waisiwei17 重调 / 重调+哈苏）+ 选版说明
 autoexec/ autoexec_deploy_a7c.sh   = v11k 开机自动部署脚本（含四道闸）
 data/     looks-v3-cn.bin          上游 18 档源包（转档前，便于校验）
 docs/     说明、实拍图与 18 档对照表
@@ -82,6 +83,21 @@ NOTICE / LICENSES/                 第三方数据署名与许可全文
 提示词-AI复现.txt                  交给 AI Agent 的复现指令
 SHA256SUMS.txt                     全部文件校验值
 ```
+
+---
+
+## 滤镜包可选版本（4 选 1）
+
+`zvc_all_sel1.elf` 里只有颜色参数，档名在浮层库里，所以**换包不用换库**。默认装第 1 版，另外三版在 `luts/`：
+
+| # | 文件 | 里面是什么 | 与默认版的差别 |
+|---|---|---|---|
+| 1 | `bin/zvc_all_sel1.elf` | 上游 a7c-look-picker 的 v3 中文包转 2.03，18 档全换 | — |
+| 2 | `luts/2-waisiwei17-11档.elf` | 默认版 + 11 档换 waisiwei17 重调数据 | 槽 0–7、9、11、12 |
+| 3 | `luts/3-waisiwei17-11档-哈苏.elf` | 第 2 版 + 槽 13 换自研哈苏 | 槽 0–7、9、11–13 |
+| 4 | `luts/0-原厂18档.elf` | 索尼原厂 18 档，对照/彻底回退用 | 18 槽全不同 |
+
+选哪版、怎么刷、怎么回退、许可与坑，见 [`luts/README.md`](luts/README.md)。三句话版：求稳用第 1 版（多日实拍、也是相机里 `bak_20261210` 的内容）；想要 waisiwei 的味道用第 3 版（档名对得上，是相机当前在用的）；第 2 版是第 3 版前身，槽 13 参数是徕卡 M9 但库显示「哈苏」，仅作对照。
 
 ---
 
