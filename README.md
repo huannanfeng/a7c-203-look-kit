@@ -32,7 +32,7 @@
 
 > **升级注意**：`ui_self24.so` 与 `autoexec_deploy_a7c.sh` 都要换。只换库不换脚本，`ui_try` 验收还是老逻辑；只换脚本不换库，则没有 `sw.log` 增长，验收会一直判「没摸过屏幕」（不会报错，但也拿不到触摸后的结论）。
 
-> 上一版内容（v3.6 滤镜包 / v11j 脚本 / 档名缩写）见 git 历史。
+> 上一版内容（v3.6 滤镜包 / v11j 脚本 / 档名缩写）见 git 历史；完整更新记录见 [CHANGELOG.md](CHANGELOG.md)。
 
 ---
 
@@ -491,3 +491,26 @@ H. 交付：输出所有文件 sha256、地址表、日志片段、关闭自启�
 - `busybox reboot` 被命令过滤器拒绝，重启只能手动关机/拔电池
 - **这台机器的"关机"不是断电，是挂起到内存 + 暖启动镜像**（内核参数 `warm.mode=2`、`/sys/power/state` = `mem warm`）。所以 `boot_id` 跨开关机不变、uptime 与 PID 空间重置；判断"是不是同一次开机"不能靠 `boot_id`
 - **关机后触摸屏幕会把它唤醒**（唤醒源仍带电，触摸走索尼 IPC 不经过 Linux input，没有 sysfs 开关可拨）。关机后别压到屏幕
+
+---
+
+## 十三、鸣谢
+
+这套东西没有一条路是自己从零走出来的，绝大部分难度都被上游的项目先啃掉了。按贡献排在下面，署名与许可条款见 `NOTICE` 与 `LICENSES/`。
+
+| 项目 | 本方案用到了什么 |
+|---|---|
+| [harrisonzhenghanyu-web/a7c-look-picker](https://github.com/harrisonzhenghanyu-web/a7c-look-picker) | 浮层交互形态、档位列表与侧栏布局的源头；`luts/` 与机身 18 档里的富士五档数据来自该项目 |
+| [waisiwei17/sony-a7c-open-plugin](https://github.com/waisiwei17/sony-a7c-open-plugin) | α7C 专属 18 档重调的思路与实测对比；`luts/` 里 11 档重调包的数据来源 |
+| [edwardvon/a7c_custom_lut](https://github.com/edwardvon/a7c_custom_lut) | 2.03 移植调研的主要参照：四站点表、参数打包 ABI（`contrast+9 / sat<<5 / hl<<10 / sh<<15 / fade<<20 / strength<<24`）、`ZVLOOK01` 容器、10-bit gamma96 与 405 节点网格约定，以及"原生创意风格页追加行"的路线。**本项目未采用其 `ld.so.preload` 开机链**，仅借鉴格式与偏移表 |
+| [dino2048/ZV-E10-Custom-LUT](https://github.com/dino2048/ZV-E10-Custom-LUT) | 四段色彩拟合与容器格式的蓝本，上面几个 A7C 项目的共同上游 |
+| [dino2048/zv-e10-toolkit](https://github.com/dino2048/zv-e10-toolkit) | 相机 shell 通道（root 与命令执行）的实现 |
+| [751K/sony-look-bridge](https://github.com/751K/sony-look-bridge) | Sony Creative Look 的目标 cube 与成像管线步骤，用于色彩对标 |
+| [ma1co/Sony-PMCA-RE](https://github.com/ma1co/Sony-PMCA-RE) | 索尼固件解包与 USB 服务模式协议研究，2.03 固件分析的起点 |
+| [nolan2628/ZVE10-Plugin](https://github.com/nolan2628/ZVE10-Plugin) | 机内插件加载与 UI 注入的早期参考 |
+| [abpy/FujifilmCameraProfiles](https://github.com/abpy/FujifilmCameraProfiles) | 富士胶片模拟的目标色彩参考 |
+| zig / LLD | 交叉编译工具链，`-mcpu=cortex_a5 -marm` 这一套是本项目浮层库的构建基础 |
+
+本项目新增的部分：2.03 的钩子定位与自包含库、强度滑条、侧滑 + 长按双通道呼出、四道闸与熔断机制、以及上表中的 2.03 站点核对与移植调研。
+
+如果上面某处署名遗漏了你的工作，请开 issue，我补上。

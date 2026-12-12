@@ -40,3 +40,14 @@ a7c-203-look-kit — 第三方数据与许可说明
    - 本仓原创代码与文档：MIT（见 LICENSE）。
    - zvc_fl4_203.ko、zvc_all_sel1.elf：索尼固件衍生物，版权归索尼，
      仅为可复现而附带；使用风险自负。
+
+## 调研参照（未包含其代码或产物）
+
+以下项目在 2.03 移植调研阶段作为公开资料参照，本项目**未复制其代码或二进制**，仅在文档中记录结论与格式约定，一并致谢：
+
+- edwardvon/a7c_custom_lut（GPL-3.0）：四站点表、参数打包 ABI、ZVLOOK01 容器与 10-bit gamma96 / 405 节点网格约定；本项目未采用其 ld.so.preload 开机链。
+- dino2048/ZV-E10-Custom-LUT、dino2048/zv-e10-toolkit：四段拟合与 shell 通道的上游蓝本。
+- 751K/sony-look-bridge：Sony Creative Look 目标 cube 与成像管线步骤。
+- ma1co/Sony-PMCA-RE：固件解包与 USB 服务模式协议。
+- nolan2628/ZVE10-Plugin：机内插件加载与 UI 注入参考。
+- abpy/FujifilmCameraProfiles：富士胶片模拟目标色彩参考。
